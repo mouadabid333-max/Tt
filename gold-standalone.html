@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Gold Live · XAU/USD</title>
+<style>
+:root{--bg:#000;--panel:#0e1118;--line:#1b2236;--fg:#f2f2f2;--mut:#8a93a6;--up:#4db38a;--dn:#ee6a5f;--amb:#ffb020;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+body{min-height:100vh;padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)}
+header b{font-size:15px;letter-spacing:.3px}
+button{font:inherit;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:40px;cursor:pointer}
+button:active{background:#161b29}
+main{max-width:760px;margin:0 auto;padding:14px}
+.sym{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:13px;letter-spacing:.4px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:99px;border:1px solid var(--line);font-size:11px;color:var(--mut)}
+.chip i{width:7px;height:7px;border-radius:50%;background:var(--mut)}
+.chip.ok{color:var(--up)}.chip.ok i{background:var(--up);box-shadow:0 0 8px var(--up)}
+.chip.wait{color:var(--amb)}.chip.wait i{background:var(--amb)}
+.px{font-size:clamp(40px,12vw,64px);font-weight:700;line-height:1.1;margin:6px 0 2px;font-variant-numeric:tabular-nums;transition:color .25s}
+.px.up{color:var(--up)}.px.dn{color:var(--dn)}
+.chg{font-size:14px;font-variant-numeric:tabular-nums;color:var(--mut)}
+.chg.up{color:var(--up)}.chg.dn{color:var(--dn)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}
+.stats div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px;min-width:0}
+.stats span{display:block;color:var(--mut);font-size:11px;margin-bottom:2px}
+.stats b{display:block;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tf{display:flex;gap:6px;margin-bottom:8px}
+.tf button{min-height:34px;padding:5px 14px;font-size:13px}
+.tf button.on{border-color:var(--amb);color:var(--amb)}
+.cw{height:min(58vh,420px);min-height:260px;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+.note{color:var(--mut);font-size:12px;line-height:1.6;margin:12px 2px}
+.seg{display:flex;gap:6px;margin:0 0 12px}
+.seg button{min-height:36px;padding:6px 14px;font-size:13px}
+.seg button.on{border-color:var(--amb);color:var(--amb)}
+.tvwrap{height:min(76vh,640px);min-height:380px;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+[hidden]{display:none!important}
+@media(max-width:420px){.stats{grid-template-columns:repeat(2,1fr)}}
+</style></head><body>
+<header>
+  <button id="bDr" type="button">&larr; Dravio</button>
+  <b>Gold Live</b>
+  <button id="bEb" type="button">Edgebook</button>
+</header>
+<main>
+  <div class="seg" id="seg">
+    <button type="button" data-v="tv" class="on">TradingView</button>
+    <button type="button" data-v="lite">Lite chart</button>
+  </div>
+  <div class="sym">XAU / USD <span id="chip" class="chip wait"><i></i><span id="chipT">CONNECTING</span></span></div>
+  <div id="px" class="px">&mdash;</div>
+  <div id="chg" class="chg">&mdash;</div>
+  <div id="tv">
+    <div class="tvwrap" id="tvbox"></div>
+    <p class="note">Chart: free TradingView widget (OANDA:XAUUSD), so you see the same data as on TradingView. You can change the symbol inside the chart (TVC:GOLD, FOREXCOM:XAUUSD...). Forex data is real-time in TradingView widgets. The widget cannot export data, so Dravio's replay and your bot cannot read it. The big price above comes from gold-api.com and can differ by a few cents.</p>
+  </div>
+  <div id="lite" hidden>
+  <div class="stats">
+    <div><span>1h high</span><b id="sH">&mdash;</b></div>
+    <div><span>1h low</span><b id="sL">&mdash;</b></div>
+    <div><span>Updated</span><b id="sU">&mdash;</b></div>
+    <div><span>Source</span><b id="sS">&mdash;</b></div>
+  </div>
+  <div class="tf" id="tf">
+    <button type="button" data-m="1" class="on">M1</button>
+    <button type="button" data-m="5">M5</button>
+    <button type="button" data-m="15">M15</button>
+  </div>
+  <div class="cw"><canvas id="cv"></canvas></div>
+  <p class="note">Live price: gold-api.com (free, no key), polled every 2 seconds. If it does not answer, the page falls back to the PAXG gold token from Binance, Bybit or OKX. Candle history comes from PAXG, shifted to match the spot price, so it can differ a little from your MT5 broker. Candles are built in your browser from the price feed (no volume). The market is closed from Friday 22:00 to Sunday 22:00 UTC.</p>
+  </div>
+</main>
+<script>
+(function () {
+  'use strict';
+  var $ = function (s) { return document.querySelector(s); };
+  var GOLD = { url: 'https://api.gold-api.com/price/XAU', ms: 2000, stale: 180000 };
+  var LIMIT = 3000;
+  var S = { c: [], off: 0, src: 'gold-api', fails: 0, px: 0, prev: 0, stamp: 0, seenAt: 0, changedAt: Date.now(), closed: false, skip: 0, lastSample: 0, tf: 1, gen: 0, hiddenAt: 0, timer: null };
+
+  function J(u, ms) {
+    var ac = new AbortController(), t = setTimeout(function () { ac.abort(); }, ms);
+    return fetch(u, { signal: ac.signal, cache: 'no-store' }).then(function (r) {
+      clearTimeout(t);
+      if (r.status === 429) { var e = new Error('rate limited'); e.rate = true; throw e; }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }, function (e) { clearTimeout(t); throw e; });
+  }
+  async function primary() {
+    var j = await J(GOLD.url, 3500), p = +j.price;
+    if (!(p > 100 && p < 100000)) throw new Error('bad price');
+    return { p: p, ts: Date.parse(j.updatedAt) || 0 };
+  }
+  async function proxy() {
+    var src = [
+      ['https://data-api.binance.vision/api/v3/ticker/price?symbol=PAXGUSDT', function (j) { return +j.price; }],
+      ['https://api.bybit.com/v5/market/tickers?category=spot&symbol=PAXGUSDT', function (j) { return +j.result.list[0].lastPrice; }],
+      ['https://www.okx.com/api/v5/market/ticker?instId=PAXG-USDT', function (j) { return +j.data[0].last; }]
+    ], err;
+    for (var i = 0; i < src.length; i++) {
+      try { var p = src[i][1](await J(src[i][0], 3000)); if (p > 100 && p < 100000) return { p: p, ts: 0 }; } catch (e) { err = e; }
+    }
+    throw err || new Error('no fallback');
+  }
+  async function history() {
+    var urls = ['https://data-api.binance.vision/api/v3/klines?symbol=PAXGUSDT&interval=1m&limit=1000',
+                'https://api.binance.com/api/v3/klines?symbol=PAXGUSDT&interval=1m&limit=1000'];
+    for (var i = 0; i < urls.length; i++) {
+      try {
+        var a = await J(urls[i], 8000), now = Date.now() / 1000;
+        return a.map(function (k) { return { t: Math.floor(k[0] / 1000), o: +k[1], h: +k[2], l: +k[3], c: +k[4] }; })
+                .filter(function (c) { return c.t <= now; });
+      } catch (e) { }
+    }
+    return [];
+  }
+  function shift(a, o) { return o ? a.map(function (c) { return { t: c.t, o: c.o + o, h: c.h + o, l: c.l + o, c: c.c + o }; }) : a; }
+  var spotClosed = function (ms) { var d = new Date(ms), w = d.getUTCDay(), m = d.getUTCHours() * 60 + d.getUTCMinutes(); return (w === 5 && m >= 1320) || w === 6 || (w === 0 && m < 1320); };
+
+  function setState(cls, txt) { $('#chip').className = 'chip ' + cls; $('#chipT').textContent = txt; }
+  var label = function () { return 'LIVE \u00b7 ' + (S.src === 'gold-api' ? 'GOLD-API' : 'PAXG FALLBACK'); };
+
+  function push(px, tsMs) {
+    var now = Date.now(), t = Math.floor((tsMs && Math.abs(tsMs - now) < 300000 ? tsMs : now) / 60000) * 60, c = S.c, last = c[c.length - 1];
+    if (!last) { c.push({ t: t, o: px, h: px, l: px, c: px }); return; }
+    if (t < last.t) t = last.t;
+    if (t === last.t) { if (px > last.h) last.h = px; if (px < last.l) last.l = px; last.c = px; }
+    else c.push({ t: t, o: last.c, h: Math.max(last.c, px), l: Math.min(last.c, px), c: px });
+    if (c.length > LIMIT) c.splice(0, c.length - LIMIT);
+  }
+
+  async function tick(gen) {
+    var r = null, src = 'gold-api', now = Date.now();
+    if (now >= S.skip) { try { r = await primary(); } catch (e) { S.skip = Date.now() + (e && e.rate ? 10000 : 15000); } }
+    if (gen !== S.gen) return;
+    if (!r) { src = 'paxg'; r = await proxy(); r.p += S.off; }
+    else if (now - S.lastSample > 30000) {
+      S.lastSample = now;
+      try { var q = await proxy(); if (gen !== S.gen) return; var d = r.p - q.p; S.off = S.off ? S.off * .7 + d * .3 : d; } catch (e) { }
+    }
+    if (gen !== S.gen) return;
+    now = Date.now(); S.seenAt = now; S.src = src;
+    if (r.p !== S.px || r.ts !== S.stamp) S.changedAt = now;
+    S.prev = S.px; S.px = r.p; S.stamp = r.ts;
+    var closed = now - S.changedAt > GOLD.stale || (spotClosed(now) && now - S.changedAt > 60000);
+    S.closed = closed;
+    setState(closed ? 'wait' : 'ok', closed ? 'MARKET CLOSED \u00b7 price static' : label());
+    if (!closed) push(r.p, r.ts);
+    render(true);
+  }
+
+  async function regap(gen) {
+    var h = await history(); if (gen !== S.gen || !h.length) return;
+    S.c = shift(h, S.off); if (S.px) push(S.px, 0);
+  }
+
+  function loop(gen) {
+    clearTimeout(S.timer);
+    var run = async function () {
+      if (gen !== S.gen) return;
+      if (document.hidden) { S.hiddenAt = S.hiddenAt || Date.now(); S.timer = setTimeout(run, 2000); return; }
+      if (S.hiddenAt) { var gap = Date.now() - S.hiddenAt; S.hiddenAt = 0; if (gap > 120000) await regap(gen); }
+      var delay = GOLD.ms;
+      try { await tick(gen); S.fails = 0; }
+      catch (e) {
+        S.fails++; delay = Math.min(10000, 1500 * Math.pow(2, Math.min(S.fails, 3)));
+        if (e && e.rate) delay = Math.max(delay, 5000);
+        if (S.fails >= 3) setState('wait', 'OFFLINE \u00b7 retrying');
+      }
+      if (S.closed) delay = Math.max(delay, 10000);
+      if (gen === S.gen) S.timer = setTimeout(run, delay);
+    };
+    run();
+  }
+
+  async function init() {
+    var gen = ++S.gen;
+    setState('wait', 'CONNECTING');
+    var spot = null; try { spot = await primary(); } catch (e) { }
+    var h = await history();
+    if (gen !== S.gen) return;
+    if (spot && h.length) { var off = spot.p - h[h.length - 1].c; if (Math.abs(off) / spot.p < .05) S.off = off; }
+    S.c = shift(h, S.off);
+    if (spot) { S.px = spot.p; S.stamp = spot.ts; S.seenAt = Date.now(); push(spot.p, spot.ts); setState('ok', label()); }
+    else if (S.c.length) S.px = S.c[S.c.length - 1].c;
+    render(true);
+    loop(gen);
+  }
+
+  /* ---------- UI ---------- */
+  var f2 = function (v) { return isFinite(v) ? v.toFixed(2) : '\u2014'; };
+  var flashT = null;
+  function render(flash) {
+    if (S.px) {
+      var el = $('#px'); el.textContent = f2(S.px);
+      if (flash && S.prev && S.px !== S.prev) {
+        el.className = 'px ' + (S.px > S.prev ? 'up' : 'dn'); clearTimeout(flashT);
+        flashT = setTimeout(function () { el.className = 'px'; }, 400);
+      }
+      var nowT = Math.floor(Date.now() / 1000), c = S.c, ago = null, hi = -Infinity, lo = Infinity;
+      for (var i = c.length - 1; i >= 0; i--) {
+        if (c[i].t >= nowT - 3600) { if (c[i].h > hi) hi = c[i].h; if (c[i].l < lo) lo = c[i].l; }
+        else { ago = c[i].c; break; }
+      }
+      var ch = $('#chg');
+      if (ago) { var d = S.px - ago, p = d / ago * 100; ch.textContent = (d >= 0 ? '+' : '') + d.toFixed(2) + '  (' + (d >= 0 ? '+' : '') + p.toFixed(2) + '%)  \u00b7 1h'; ch.className = 'chg ' + (d >= 0 ? 'up' : 'dn'); }
+      else { ch.textContent = '\u2014'; ch.className = 'chg'; }
+      $('#sH').textContent = isFinite(hi) ? f2(hi) : '\u2014';
+      $('#sL').textContent = isFinite(lo) ? f2(lo) : '\u2014';
+      $('#sS').textContent = S.src === 'gold-api' ? 'gold-api.com' : 'PAXG';
+    }
+    draw();
+  }
+  function ageTxt() {
+    if (!S.seenAt) return '\u2014';
+    var s = Math.round((Date.now() - S.seenAt) / 1000);
+    return new Date(S.seenAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + (s > 5 ? ' (' + s + 's)' : '');
+  }
+  setInterval(function () { $('#sU').textContent = ageTxt(); }, 1000);
+
+  function agg() {
+    var m = S.tf; if (m === 1) return S.c;
+    var out = [], b = -1, cur = null, step = m * 60;
+    for (var i = 0; i < S.c.length; i++) {
+      var k = S.c[i], bt = Math.floor(k.t / step) * step;
+      if (bt !== b) { cur = { t: bt, o: k.o, h: k.h, l: k.l, c: k.c }; out.push(cur); b = bt; }
+      else { if (k.h > cur.h) cur.h = k.h; if (k.l < cur.l) cur.l = k.l; cur.c = k.c; }
+    }
+    return out;
+  }
+  function draw() {
+    var cv = $('#cv'), w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(window.devicePixelRatio || 1, 3);
+    if (!w || !h) return;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    var x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h);
+    var data = agg(), font = '11px -apple-system,Segoe UI,Roboto,sans-serif';
+    if (!data.length) { x.fillStyle = '#8a93a6'; x.font = '13px sans-serif'; x.textAlign = 'center'; x.fillText('Waiting for data\u2026', w / 2, h / 2); return; }
+    var AX = 64, BY = 22, TY = 8, cw = w - AX, ch = h - BY - TY;
+    var N = Math.min(data.length, Math.max(30, Math.floor(cw / 9))), v = data.slice(-N), mn = Infinity, mx = -Infinity, i;
+    for (i = 0; i < v.length; i++) { if (v[i].l < mn) mn = v[i].l; if (v[i].h > mx) mx = v[i].h; }
+    var pad = Math.max((mx - mn) * 0.08, 0.3); mn -= pad; mx += pad;
+    var Y = function (p) { return TY + (mx - p) / (mx - mn) * ch; };
+    x.font = font; x.textBaseline = 'middle';
+    for (i = 0; i <= 5; i++) {
+      var pv = mn + (mx - mn) * i / 5, yy = Y(pv);
+      x.strokeStyle = '#1b2236'; x.lineWidth = 1; x.beginPath(); x.moveTo(0, yy); x.lineTo(cw, yy); x.stroke();
+      x.fillStyle = '#8a93a6'; x.textAlign = 'left'; x.fillText(pv.toFixed(2), cw + 6, yy);
+    }
+    var slot = cw / N, bw = Math.max(2, slot * 0.62);
+    for (i = 0; i < v.length; i++) {
+      var k = v[i], cx = slot * i + slot / 2, up = k.c >= k.o, col = up ? '#4db38a' : '#ee6a5f';
+      x.strokeStyle = col; x.fillStyle = col; x.lineWidth = 1;
+      x.beginPath(); x.moveTo(cx, Y(k.h)); x.lineTo(cx, Y(k.l)); x.stroke();
+      var y1 = Y(Math.max(k.o, k.c)), y2 = Y(Math.min(k.o, k.c));
+      x.fillRect(cx - bw / 2, y1, bw, Math.max(1, y2 - y1));
+    }
+    x.fillStyle = '#8a93a6'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+    for (i = 1; i <= 4; i++) {
+      var ix = Math.floor((v.length - 1) * i / 5), tt = new Date(v[ix].t * 1000);
+      x.fillText(tt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), slot * ix + slot / 2, h - 6);
+    }
+    var last = v[v.length - 1].c, ly = Y(last);
+    x.setLineDash([4, 3]); x.strokeStyle = '#8a93a6'; x.beginPath(); x.moveTo(0, ly); x.lineTo(cw, ly); x.stroke(); x.setLineDash([]);
+    x.fillStyle = '#2a3550'; x.fillRect(cw + 1, ly - 9, AX - 2, 18);
+    x.fillStyle = '#f2f2f2'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.font = 'bold 11px sans-serif'; x.fillText(last.toFixed(2), cw + 6, ly);
+  }
+
+  $('#tf').onclick = function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    S.tf = +b.dataset.m;
+    Array.prototype.forEach.call($('#tf').children, function (c) { c.classList.toggle('on', c === b); });
+    draw();
+  };
+  var go = function (t) { try { parent.postMessage({ go: t }, '*'); } catch (e) { } };
+  $('#bDr').onclick = function () { go('dravio'); };
+  $('#bEb').onclick = function () { go('edgebook'); };
+  var tvLoaded = false;
+  function loadTV() {
+    if (tvLoaded) return; tvLoaded = true;
+    var box = $('#tvbox');
+    box.innerHTML = '<div class="tradingview-widget-container" style="height:100%;width:100%"><div class="tradingview-widget-container__widget" style="height:100%;width:100%"></div></div>';
+    var s = document.createElement('script');
+    s.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
+    s.async = true;
+    s.text = JSON.stringify({ autosize: true, symbol: 'OANDA:XAUUSD', interval: '5', timezone: 'Etc/UTC', theme: 'dark', style: '1', locale: 'en', allow_symbol_change: true, calendar: false, hide_volume: true, backgroundColor: '#0e1118', gridColor: 'rgba(27,34,54,0.8)', support_host: 'https://www.tradingview.com' });
+    box.firstChild.appendChild(s);
+  }
+  $('#seg').onclick = function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var v = b.dataset.v;
+    Array.prototype.forEach.call($('#seg').children, function (c) { c.classList.toggle('on', c === b); });
+    $('#tv').hidden = v !== 'tv'; $('#lite').hidden = v !== 'lite';
+    if (v === 'tv') loadTV(); else draw();
+  };
+  loadTV();
+  window.addEventListener('resize', draw);
+  if (window.ResizeObserver) new ResizeObserver(draw).observe($('.cw'));
+  init();
+})();
+</script>
+</body></html>
